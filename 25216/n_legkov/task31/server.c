@@ -1,6 +1,4 @@
-#include <asm-generic/errno-base.h>
 #include <errno.h>
-#include <stdlib.h>
 #include <sys/socket.h>
 #include <stdio.h>
 #include <sys/un.h>
