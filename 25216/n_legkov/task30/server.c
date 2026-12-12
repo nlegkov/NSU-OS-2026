@@ -5,6 +5,8 @@
 #include <ctype.h>
 #include <string.h>
 
+//./server & sleep 1; ./client; wait
+
 int main() {
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 
