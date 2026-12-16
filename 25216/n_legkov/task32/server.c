@@ -7,8 +7,11 @@
 #include <string.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <signal.h>
 
 #define MAX_CLIENT 17
+
+const char *path_socket = "/tmp/mySocket.sock";
 
 //./server & sleep 1; ./client & ./client & ./client &
 
@@ -45,7 +48,7 @@ int main() {
     struct sockaddr_un addr = {0};
 
     addr.sun_family = AF_UNIX;
-    strcpy(addr.sun_path, "/tmp/mySocket.sock");
+    strcpy(addr.sun_path, path_socket);
 
     int bind_fail = bind(fd, (struct sockaddr *)&addr, sizeof(addr));
 
@@ -64,16 +67,26 @@ int main() {
         return 1;
     }
 
-    if (setup_async(fd) == -1) {
-        return 1;
-    }
-
     int lfd[MAX_CLIENT + 1];
     int count_fd = 1;
 
     lfd[0] = fd;
     
+    int sig;
+
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGIO);
+    sigaddset(&set, SIGINT);
+
+    sigprocmask(SIG_BLOCK, &set, NULL);
+    
+    if (setup_async(fd) == -1) {
+        return 1;
+    }
+    
     while(1) {
+        int activity = 0;
     
         for (int i = 0; i < count_fd; i++) {
 
@@ -81,11 +94,21 @@ int main() {
                 int client_fd = accept(fd, NULL, NULL);
 
                 if (client_fd == -1) {
-                    perror("accept");
+                    if (errno != EAGAIN && errno != EWOULDBLOCK) {
+                        perror("accept");
+                    }
+
                     continue;
                 }
 
+                activity = 1;
+
                 if (count_fd == MAX_CLIENT + 1) {
+                    close(client_fd);
+                    continue;
+                }
+
+                if (setup_async(client_fd) == -1) {
                     close(client_fd);
                     continue;
                 }
@@ -96,7 +119,7 @@ int main() {
             else {
                 char buf[1024];
 
-                ssize_t n = read(pfd[i].fd, buf, sizeof(buf));
+                ssize_t n = read(lfd[i], buf, sizeof(buf));
 
                 if (n > 0) {
                     for (ssize_t j = 0; j < n; j++) {
@@ -104,27 +127,41 @@ int main() {
                     }
 
                     write(STDOUT_FILENO, buf, n);
+                    activity = 1;
                 }
 
                 if (n <= 0) {
                     if (n == -1 && errno == EINTR) {
+                        i--;
+                        continue;
+                    }
+
+                    if (n == -1 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                        continue;
+                    }
+
+                    if (n == -1) {
                         perror("read");
                     }
 
-                    close(pfd[i].fd);
-                    pfd[i] = pfd[count_fd - 1];
-                    count_fd--;
+                    close(lfd[i]);
+                    lfd[i] = lfd[count_fd-- - 1];
                     i--;
                 }
             }
-        
-        }
+        }   
 
-        
+        if (!activity) {
+            sigwait(&set, &sig);
+
+            if (sig == SIGINT) {
+                break;
+            }
+        }
     }
 
     for(int i = 0; i < count_fd; i++) {
-        close(pfd[i].fd);
+        close(lfd[i]);
     }
 
     unlink(addr.sun_path);

@@ -5,6 +5,8 @@
 #include <unistd.h>
 #include <string.h>
 
+const char *path_socket = "/tmp/mySocket.sock";
+
 int main() {
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 
@@ -16,7 +18,7 @@ int main() {
     struct sockaddr_un addr = {0};
 
     addr.sun_family = AF_UNIX;
-    strcpy(addr.sun_path, "/tmp/mySocket.sock");
+    strcpy(addr.sun_path, path_socket);
 
     int connect_fail = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
     
