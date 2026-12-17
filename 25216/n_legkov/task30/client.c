@@ -27,6 +27,10 @@ int main() {
 
     char text[] = "Hello World\n";
 
+    write(fd, text, strlen(text));
+
+    sleep(3);
+
     ssize_t write_fail = write(fd, text, strlen(text));
 
     if (write_fail == -1) {

@@ -56,6 +56,8 @@ int main() {
         }
 
         write(STDOUT_FILENO, buf, n);
+
+        close(client_fd);
     }
 
     if (n == -1) {
