@@ -1,24 +1,24 @@
 #include <sys/socket.h>
 #include <stdio.h>
 #include <sys/types.h>
-#include <sys/un.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <unistd.h>
 #include <string.h>
 
-const char *path_socket = "/tmp/mySocket.sock";
-
 int main() {
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
 
     if (fd == -1) {
         perror("socket");
         return 1;
     }
 
-    struct sockaddr_un addr = {0};
+    struct sockaddr_in addr = {0};
 
-    addr.sun_family = AF_UNIX;
-    strcpy(addr.sun_path, path_socket);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(8080);
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1");
 
     int connect_fail = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
     
@@ -35,6 +35,19 @@ int main() {
         perror("write");
         return 1;
     }
+
+    char buf[4096];
+
+    ssize_t n = read(fd, buf, sizeof(buf));
+
+    if (n > 0) {
+        fwrite(buf, 1, n, stdout);
+    }
+    else if (n == -1) {
+        perror("read");
+    }
+
+    close(fd);
 
     close(fd);
 
